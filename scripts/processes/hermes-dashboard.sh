@@ -21,6 +21,11 @@ PORT="${HERMES_DASHBOARD_PORT:-9119}"
 export HERMES_DASHBOARD_PUBLIC_URL="${HERMES_DASHBOARD_PUBLIC_URL:-http://${HERMES_ADVERTISE_HOST}:${PORT}}"
 export HERMES_ENGINE_TARGET="${HERMES_ENGINE_TARGET:-127.0.0.1:50651}"
 export PYTHONPATH=""
+# Stay on this devenv interpreter. `hermes dashboard` otherwise selects the
+# profile PM install, whose extras do not include `signals`, and the Listen
+# API then fails to import grpc. The engine beside this process is the same
+# venv; the dashboard has to be too.
+export HERMES_INSTALL_STATE_DIR="${ROOT}/.devenv/state"
 
 # Chat is an embedded TUI PTY. venv nodejs_wheel is a host-glibc binary
 # that loads Nix libstdc++ (GLIBC_2.38) and fails `npm run build`.

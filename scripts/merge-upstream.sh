@@ -3,6 +3,19 @@
 #
 #   ./scripts/merge-upstream.sh           # fetch + report lag
 #   ./scripts/merge-upstream.sh --merge   # merge upstream/main into HEAD
+#
+# After a merge lands on rch/devenv, this is the operating procedure:
+#   1. git push origin HEAD
+#   2. sudo systemctl restart hermes.service
+#      (devenv down, then up; Engine/Status :50651 and dashboard :9119)
+#      The dashboard stays on the devenv interpreter (signals extra).
+#      The profile PM install does not include that extra, and Listen
+#      then cannot import grpc.
+#   3. HERMES_PYTHON=.devenv/state/venv/bin/python scripts/run_tests.sh
+#   4. python scripts/agentrts_listen_check.py
+#      Chromium drives the canonical Listen URL and requires a connected
+#      AgentRTC peer plus a spoken turn in the engine log.
+# Do not call the merge done until 2–4 have passed on this machine.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
