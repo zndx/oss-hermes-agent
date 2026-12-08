@@ -211,9 +211,13 @@ def _prepare() -> tuple[Path, int, subprocess.Popen]:
     return log_path, log_start, _launch_chromium(user_dir)
 
 
-async def drive() -> None:
+def _require_chromium() -> None:
     if not Path(CHROMIUM).is_file() and not shutil.which(CHROMIUM):
         raise SystemExit(f"chromium not found: {CHROMIUM}")
+
+
+async def drive() -> None:
+    _require_chromium()
     log_path, log_start, proc = _prepare()
     print(f"engine log {log_path} from byte {log_start}")
     try:
