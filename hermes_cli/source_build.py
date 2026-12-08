@@ -8,17 +8,27 @@ import subprocess
 import sys
 
 
-_HOST_LIB = "/usr/lib/x86_64-linux-gnu"
+_HOST_LIBSTDCXX = "/usr/lib/x86_64-linux-gnu/libstdc++.so.6"
+_HOST_LIBSTDCXX_DIR = "/tmp/hermes-host-libstdcxx"
 
 
-def prefer_host_libstdcxx(env: dict, system_lib: str = _HOST_LIB) -> dict:
+def prefer_host_libstdcxx(env: dict, system_lib: str | None = None) -> dict:
     """Prefer the host libstdc++ over a Nix gcc lib that needs a newer glibc.
 
     Devenv puts gcc 15's libstdc++ on LD_LIBRARY_PATH. That library requires
-    GLIBC_2.38. Ubuntu 22.04's libc is 2.35, so Node dies before it runs.
-    The host C++ library is ABI-compatible with this Node and this libc.
+    GLIBC_2.38. Ubuntu 22.04's libc is 2.35, so official Node dies before it
+    runs. The default directory contains only the host libstdc++, not the
+    host libc: Nix ``sh`` still needs the Nix libc later on the path.
     """
-    if not system_lib or not os.path.isdir(system_lib):
+    if system_lib is None:
+        if not os.path.isfile(_HOST_LIBSTDCXX):
+            return env
+        system_lib = _HOST_LIBSTDCXX_DIR
+        os.makedirs(system_lib, exist_ok=True)
+        link = os.path.join(system_lib, "libstdc++.so.6")
+        if not os.path.lexists(link):
+            os.symlink(_HOST_LIBSTDCXX, link)
+    elif not os.path.isdir(system_lib):
         return env
     out = dict(env)
     rest = [part for part in out.get("LD_LIBRARY_PATH", "").split(":") if part and part != system_lib]
