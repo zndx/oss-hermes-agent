@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Literal, Optional
 
 from pm.elf import ElfError, runpath, set_runpath
+from pm.node_probe import HostLibstdcxxProbe
 from pm.filesystem import long_root, native, remove_tree, retry_held
 from pm.package import (
     DebPackage,
@@ -1012,7 +1013,7 @@ class Venv(StatePackage):
 
 
 @register
-class Nodejs(_BionicDebArm, BinaryPackage, DebPackage):
+class Nodejs(HostLibstdcxxProbe, _BionicDebArm, BinaryPackage, DebPackage):
     """nodejs.org tarballs for glibc/mac/win, unofficial-builds for musl;
     the Termux main-repo nodejs .deb for bionic (same major line, termux-built)."""
 
@@ -1038,18 +1039,6 @@ class Nodejs(_BionicDebArm, BinaryPackage, DebPackage):
             else "https://nodejs.org/dist"
         )
         return f"{base}/v{version}/node-v{version}-{plat}.{ext}"
-
-    def _probe_env(self) -> dict:
-        """Host libstdc++ ahead of Nix gcc.
-
-        Devenv puts gcc 15's libstdc++ on LD_LIBRARY_PATH. That library needs
-        glibc 2.38. This host's libc is 2.35, so ``node --version`` dies
-        before the web UI can build. Official Node is fine with the host
-        C++ library.
-        """
-        from hermes_cli.source_build import prefer_host_libstdcxx
-
-        return prefer_host_libstdcxx(super()._probe_env())
 
     def latest_versions(self, target: str, locked=None) -> list[str]:
         # Keep one Node version across targets. If unofficial musl publication

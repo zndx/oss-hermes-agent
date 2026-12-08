@@ -9,7 +9,6 @@ import sys
 
 
 _HOST_LIBSTDCXX = "/usr/lib/x86_64-linux-gnu/libstdc++.so.6"
-_HOST_LIBSTDCXX_DIR = "/tmp/hermes-host-libstdcxx"
 
 
 def prefer_host_libstdcxx(env: dict, system_lib: str | None = None) -> dict:
@@ -23,7 +22,9 @@ def prefer_host_libstdcxx(env: dict, system_lib: str | None = None) -> dict:
     if system_lib is None:
         if not os.path.isfile(_HOST_LIBSTDCXX):
             return env
-        system_lib = _HOST_LIBSTDCXX_DIR
+        from hermes_constants import get_scratch_dir
+
+        system_lib = str(get_scratch_dir() / "host-libstdcxx")
         os.makedirs(system_lib, exist_ok=True)
         link = os.path.join(system_lib, "libstdc++.so.6")
         if not os.path.lexists(link):

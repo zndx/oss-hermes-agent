@@ -16,6 +16,7 @@ import shutil
 import signal
 import ssl
 import subprocess
+import tempfile
 import time
 import urllib.error
 import urllib.request
@@ -37,7 +38,13 @@ def _engine_log() -> Path:
     if override:
         return Path(override)
     import subprocess
-    found = subprocess.check_output(["pgrep", "-f", "python -m hsengine$"], text=True).split()
+    found = subprocess.check_output(
+        ["pgrep", "-f", "python -m hsengine$"],
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=5,
+    ).split()
     if not found:
         raise SystemExit("hsengine is not running")
     link = Path(f"/proc/{found[0]}/fd/2")
@@ -69,7 +76,7 @@ def _unquote(value: str) -> str:
 def _dashboard_password() -> str:
     env_path = Path(os.environ.get("HERMES_DASHBOARD_ENV", "/home/rch/local/src/oss/hermes-agent/.env"))
     if env_path.is_file():
-        for line in env_path.read_text(encoding="utf-8").splitlines():
+        for line in env_path.read_text(encoding="utf-8-sig").splitlines():
             if line.startswith("HERMES_DASHBOARD_BASIC_AUTH_PASSWORD="):
                 return _unquote(line.split("=", 1)[1])
     explicit = os.environ.get("HERMES_DASHBOARD_BASIC_AUTH_PASSWORD")
@@ -197,22 +204,25 @@ def _cdp_version() -> dict:
         return json.load(resp)
 
 
+def _prepare() -> tuple[Path, int, subprocess.Popen]:
+    log_path = _engine_log()
+    log_start = log_path.stat().st_size if log_path.is_file() else 0
+    user_dir = Path(tempfile.mkdtemp(prefix="agentrts-listen-"))
+    return log_path, log_start, _launch_chromium(user_dir)
+
+
 async def drive() -> None:
     if not Path(CHROMIUM).is_file() and not shutil.which(CHROMIUM):
         raise SystemExit(f"chromium not found: {CHROMIUM}")
-    log_path = _engine_log()
-    log_start = log_path.stat().st_size if log_path.is_file() else 0
+    log_path, log_start, proc = _prepare()
     print(f"engine log {log_path} from byte {log_start}")
-    user_dir = Path(f"/tmp/agentrts-listen-{os.getpid()}")
-    user_dir.mkdir(parents=True, exist_ok=True)
-    proc = _launch_chromium(user_dir)
     try:
         version = None
         for _ in range(50):
             try:
                 version = _cdp_version()
                 break
-            except Exception:
+            except (OSError, urllib.error.URLError, TimeoutError, json.JSONDecodeError):
                 await asyncio.sleep(0.2)
         if not version:
             raise SystemExit("chromium debugger did not open")
