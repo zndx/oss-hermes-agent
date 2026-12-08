@@ -8,7 +8,7 @@ project-local tree is ``./wiki/...``.
 import json
 from pathlib import Path
 
-import tools.file_tools_paths as ftp
+import terminal_backends.workspace_paths as ftp
 import tools.terminal_tool as terminal_tool
 from tools.file_tools import write_file_tool
 
